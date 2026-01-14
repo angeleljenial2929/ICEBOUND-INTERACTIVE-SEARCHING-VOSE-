@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ICEBOUND INTERACTIVE searching vose</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #f3f4f6; --card: #ffffff; --primary: #2563eb; --text: #1f2937; --border: #e5e7eb; --dark: #0f172a;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', sans-serif; }
+        body { background: var(--bg); color: var(--text); overflow-x: hidden; }
+
+        /* --- PANTALLA DE CARGA --- */
+        #splash-screen {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: var(--dark); display: flex; flex-direction: column;
+            justify-content: center; align-items: center; z-index: 5000;
+            transition: opacity 0.8s ease, visibility 0.8s;
+        }
+        #splash-screen h1 {
+            color: white; font-size: 2rem; font-weight: 800; letter-spacing: 4px;
+            text-transform: uppercase; margin-bottom: 20px;
+            animation: pulse 2s infinite;
+        }
+        .loader-bar {
+            width: 200px; height: 2px; background: rgba(255,255,255,0.1);
+            position: relative; overflow: hidden;
+        }
+        .loader-progress {
+            position: absolute; width: 100%; height: 100%;
+            background: var(--primary); left: -100%;
+            animation: load 1.5s infinite;
+        }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+        @keyframes load { 0% { left: -100%; } 100% { left: 100%; } }
+
+        /* --- NAVEGACIÓN --- */
+        nav { background: var(--dark); padding: 15px; display: flex; justify-content: center; gap: 10px; position: sticky; top: 0; z-index: 100; }
+        nav button { background: transparent; border: 1px solid #334155; color: white; padding: 8px 16px; border-radius: 8px; cursor: pointer; transition: 0.3s; }
+        nav button.active { background: var(--primary); border-color: var(--primary); }
+
+        .container { max-width: 900px; margin: 30px auto; padding: 0 20px; }
+        .panel { background: var(--card); border-radius: 12px; padding: 25px; box-shadow: 0 4px 10px rgba(0,0,0,0.05); margin-bottom: 25px; }
+        
+        h1.main-title { text-align: center; font-weight: 800; font-size: 1.5rem; margin: 10px 0 25px; color: var(--dark); text-transform: uppercase; letter-spacing: 1px; }
+
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+
+        /* CANALES */
+        .channels-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 20px; }
+        .channel-card { background: white; padding: 20px; border-radius: 15px; text-align: center; border: 1px solid var(--border); cursor: pointer; transition: 0.2s; }
+        .channel-card:hover { border-color: var(--primary); transform: translateY(-3px); }
+        .channel-card img { width: 75px; height: 75px; border-radius: 50%; object-fit: cover; margin-bottom: 10px; background: #eee; border: 2px solid var(--bg); }
+
+        /* VIDEOS Y TRANSCRIPCIÓN */
+        .video-item { padding: 15px; border-bottom: 1px solid var(--border); cursor: pointer; }
+        .transcript-box { background: #1e293b; color: #f8fafc; padding: 20px; border-radius: 8px; margin-top: 10px; font-size: 0.9rem; line-height: 1.6; max-height: 400px; overflow-y: auto; display: none; }
+
+        /* RESULTADOS BÚSQUEDA */
+        .result-item { border-left: 5px solid var(--primary); padding: 15px; background: #f8fafc; margin-bottom: 15px; border-radius: 4px; }
+        .channel-tag { font-size: 0.7rem; background: #dbeafe; color: #1e40af; padding: 2px 8px; border-radius: 10px; font-weight: bold; text-transform: uppercase; }
+        mark { background: #fde047; padding: 0 2px; }
+
+        /* EDITOR WORD */
+        #editor-modal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: white; z-index: 1000; display: none; flex-direction: column; }
+        .editor-header { padding: 15px 25px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; background: #f8fafc; }
+        .editor-body { flex: 1; padding: 20px; display: flex; justify-content: center; overflow-y: auto; background: #e2e8f0; }
+        .word-page { background: white; width: 100%; max-width: 800px; min-height: 1000px; padding: 60px; box-shadow: 0 0 20px rgba(0,0,0,0.1); outline: none; }
+
+        .btn-main { background: var(--primary); color: white; border: none; padding: 12px; border-radius: 8px; cursor: pointer; font-weight: 600; width: 100%; }
+        input, textarea { width: 100%; padding: 12px; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 10px; }
+        .hidden { display: none; }
+        .fab { position: fixed; bottom: 30px; right: 30px; width: 60px; height: 60px; background: var(--primary); color: white; border-radius: 50%; border: none; font-size: 30px; cursor: pointer; z-index: 90; box-shadow: 0 4px 15px rgba(37,99,235,0.4); }
+    </style>
+</head>
+<body>
+
+<div id="splash-screen">
+    <h1>ICEBOUND</h1>
+    <div class="loader-bar">
+        <div class="loader-progress"></div>
+    </div>
+</div>
+
+<nav>
+    <button onclick="showTab('tab-index')" id="btn-index" class="active">🔍 Indexador</button>
+    <button onclick="showTab('tab-channels')" id="btn-channels">📺 Canales</button>
+    <button onclick="showTab('tab-scripts')" id="btn-scripts">📝 Guiones</button>
+    <button onclick="showTab('tab-data')" id="btn-data">📂 Datos</button>
+</nav>
+
+<div class="container">
+    <h1 class="main-title">ICEBOUND INTERACTIVE searching vose</h1>
+    
+    <div id="tab-index">
+        <div class="panel">
+            <h2>📥 Registrar Contenido</h2>
+            <div class="grid-2">
+                <input type="text" id="v-url" placeholder="URL de YouTube">
+                <input type="text" id="v-channel" placeholder="Nombre del Canal">
+            </div>
+            <div class="grid-2">
+                <input type="text" id="v-title" placeholder="Título del Video">
+                <div>
+                    <label style="font-size:0.7rem; font-weight:bold;">Foto Canal (Archivo):</label>
+                    <input type="file" id="v-file-pic" accept="image/*">
+                </div>
+            </div>
+            <textarea id="v-text" placeholder="Pega la transcripción aquí..."></textarea>
+            <button class="btn-main" onclick="saveContent()">Guardar en ICEBOUND</button>
+        </div>
+
+        <div class="panel" style="background:#eff6ff; border: 1px solid #dbeafe;">
+            <h2>🔎 Buscador de Frases</h2>
+            <div class="grid-2">
+                <input type="text" id="q-text" placeholder="¿Qué palabra buscas?" onkeyup="masterSearch()">
+                <input type="text" id="q-chan" placeholder="Filtrar por canal..." onkeyup="masterSearch()">
+            </div>
+            <div id="search-results-area" style="margin-top:15px;"></div>
+        </div>
+    </div>
+
+    <div id="tab-channels" class="hidden">
+        <div id="view-channels-list" class="panel">
+            <h2>📺 Canales Registrados</h2>
+            <div id="channels-grid" class="channels-grid"></div>
+        </div>
+        <div id="view-channel-detail" class="panel hidden">
+            <button onclick="renderChannels()" style="margin-bottom:15px; border:none; background:none; color:var(--primary); cursor:pointer; font-weight:bold;">← Volver</button>
+            <h2 id="detail-channel-name"></h2>
+            <div id="channel-videos-list"></div>
+        </div>
+    </div>
+
+    <div id="tab-scripts" class="hidden">
+        <div class="panel">
+            <h2>📜 Mis Guiones</h2>
+            <div id="scripts-list"></div>
+        </div>
+        <button class="fab" onclick="openEditor()">+</button>
+    </div>
+
+    <div id="tab-data" class="hidden">
+        <div class="panel">
+            <h2>📂 Exportar / Importar</h2>
+            <button class="btn-main" style="background:#059669; margin-bottom:15px" onclick="exportDB()">Descargar Respaldo .JSON</button>
+            <p style="font-size: 0.8rem; margin-bottom: 5px; color: #666;">Selecciona un archivo para fusionar con tus datos actuales:</p>
+            <input type="file" id="importFile" accept=".json">
+            <button class="btn-main" onclick="importDB()">Cargar y Fusionar Archivo</button>
+        </div>
+    </div>
+</div>
+
+<div id="editor-modal">
+    <div class="editor-header">
+        <input type="text" id="ed-title" placeholder="Título del guion..." style="width:50%; border:none; font-size:1.2rem; font-weight:800; outline:none;">
+        <div style="display:flex; gap:10px;">
+            <button onclick="closeEditor()" style="padding:10px; border:none; cursor:pointer;">Cerrar</button>
+            <button class="btn-main" onclick="saveScript()" style="width:auto; padding:10px 25px;">Guardar</button>
+        </div>
+    </div>
+    <div class="editor-body">
+        <div id="ed-content" class="word-page" contenteditable="true"></div>
+    </div>
+</div>
+
+<script>
+    window.addEventListener('load', () => {
+        setTimeout(() => {
+            const ss = document.getElementById('splash-screen');
+            ss.style.opacity = '0';
+            setTimeout(() => ss.style.visibility = 'hidden', 800);
+        }, 1500);
+    });
+
+    let db = JSON.parse(localStorage.getItem('icebound_v9')) || { videos: [], scripts: [], channels: {} };
+
+    function saveToLocal() { localStorage.setItem('icebound_v9', JSON.stringify(db)); }
+
+    function showTab(id) {
+        document.querySelectorAll('.container > div').forEach(d => {
+            if (d.id !== "" && d.className !== "main-title") d.classList.add('hidden');
+        });
+        document.getElementById(id).classList.remove('hidden');
+        document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+        document.getElementById('btn-' + id.replace('tab-', '')).classList.add('active');
+        if(id === 'tab-channels') renderChannels();
+        if(id === 'tab-scripts') renderScripts();
+    }
+
+    async function saveContent() {
+        const url = document.getElementById('v-url').value;
+        const channelName = document.getElementById('v-channel').value.trim();
+        const text = document.getElementById('v-text').value;
+        const title = document.getElementById('v-title').value || "Sin título";
+        const fileInput = document.getElementById('v-file-pic');
+        const id = url.match(/(?:v=|\/)([0-9A-Za-z_-]{11})/)?.[1];
+
+        if(!id || !channelName || !text) return alert("Faltan datos");
+
+        let picData = db.channels[channelName]?.pic || "";
+        if (fileInput.files[0]) {
+            picData = await new Promise(resolve => {
+                const reader = new FileReader();
+                reader.onload = e => resolve(e.target.result);
+                reader.readAsDataURL(fileInput.files[0]);
+            });
+        }
+
+        db.channels[channelName] = { name: channelName, pic: picData };
+        db.videos.push({ id, title, channel: channelName, text, lines: parseTranscript(text) });
+        saveToLocal();
+        alert("¡Guardado!");
+        location.reload();
+    }
+
+    function parseTranscript(text) {
+        return text.split('\n').map(l => {
+            const time = l.match(/(\d{1,2}:\d{2}(?::\d{2})?)/)?.[0];
+            if(time) {
+                const parts = time.split(':');
+                let secs = parts.length === 3 ? (+parts[0])*3600 + (+parts[1])*60 + (+parts[2]) : (+parts[0])*60 + (+parts[1]);
+                return { t: time, s: secs, txt: l.replace(time, "").trim() };
+            }
+        }).filter(Boolean);
+    }
+
+    function masterSearch() {
+        const qText = document.getElementById('q-text').value.toLowerCase();
+        const qChan = document.getElementById('q-chan').value.toLowerCase();
+        const resArea = document.getElementById('search-results-area');
+        resArea.innerHTML = "";
+        if(!qText && !qChan) return;
+
+        db.videos.forEach(v => {
+            if(qChan && !v.channel.toLowerCase().includes(qChan)) return;
+            v.lines.forEach(l => {
+                if(!qText || l.txt.toLowerCase().includes(qText)) {
+                    resArea.innerHTML += `
+                        <div class="result-item">
+                            <span class="channel-tag">${v.channel}</span> <strong>${v.title}</strong><br>
+                            <p style="margin:5px 0;">${l.txt.replace(new RegExp(qText, 'gi'), m => `<mark>${m}</mark>`)}</p>
+                            <a href="https://youtu.be/${v.id}?t=${l.s}" target="_blank" style="color:var(--primary); font-size:0.8rem;">Ver minuto ${l.t}</a>
+                        </div>`;
+                }
+            });
+        });
+    }
+
+    function renderChannels() {
+        document.getElementById('view-channels-list').classList.remove('hidden');
+        document.getElementById('view-channel-detail').classList.add('hidden');
+        const grid = document.getElementById('channels-grid');
+        grid.innerHTML = "";
+        Object.values(db.channels).forEach(ch => {
+            const div = document.createElement('div');
+            div.className = "channel-card";
+            div.onclick = () => renderChannelDetail(ch.name);
+            div.innerHTML = `<img src="${ch.pic || 'https://ui-avatars.com/api/?name='+ch.name}"><span>${ch.name}</span>`;
+            grid.appendChild(div);
+        });
+    }
+
+    function renderChannelDetail(name) {
+        document.getElementById('view-channels-list').classList.add('hidden');
+        document.getElementById('view-channel-detail').classList.remove('hidden');
+        document.getElementById('detail-channel-name').innerText = name;
+        const list = document.getElementById('channel-videos-list');
+        list.innerHTML = "";
+        db.videos.filter(v => v.channel === name).forEach((v, i) => {
+            const item = document.createElement('div');
+            item.className = "video-item";
+            item.innerHTML = `<strong>🎬 ${v.title}</strong><div id="tr-${i}" class="transcript-box">${v.text.replace(/\n/g, '<br>')}</div>`;
+            item.onclick = () => {
+                const b = document.getElementById(`tr-${i}`);
+                b.style.display = b.style.display === 'block' ? 'none' : 'block';
+            };
+            list.appendChild(item);
+        });
+    }
+
+    function openEditor(id = null) {
+        document.getElementById('editor-modal').style.display = 'flex';
+        if(id) {
+            const s = db.scripts.find(x => x.id === id);
+            document.getElementById('ed-title').value = s.title;
+            document.getElementById('ed-content').innerHTML = s.content;
+            document.getElementById('editor-modal').dataset.sid = id;
+        }
+    }
+
+    function closeEditor() {
+        document.getElementById('editor-modal').style.display = 'none';
+        document.getElementById('ed-title').value = "";
+        document.getElementById('ed-content').innerHTML = "";
+        delete document.getElementById('editor-modal').dataset.sid;
+    }
+
+    function saveScript() {
+        const title = document.getElementById('ed-title').value || "Sin título";
+        const content = document.getElementById('ed-content').innerHTML;
+        const sid = document.getElementById('editor-modal').dataset.sid;
+        if(sid) {
+            const i = db.scripts.findIndex(x => x.id == sid);
+            db.scripts[i] = { id: Number(sid), title, content };
+        } else {
+            db.scripts.unshift({ id: Date.now(), title, content });
+        }
+        saveToLocal(); closeEditor(); renderScripts();
+    }
+
+    function renderScripts() {
+        const list = document.getElementById('scripts-list');
+        list.innerHTML = "";
+        db.scripts.forEach(s => {
+            list.innerHTML += `<div style="display:flex; justify-content:space-between; padding:10px; border-bottom:1px solid #eee;">
+                <span onclick="openEditor(${s.id})" style="cursor:pointer; color:var(--primary); font-weight:600;">${s.title}</span>
+                <button onclick="deleteScript(${s.id})" style="color:red; border:none; background:none; cursor:pointer;">Eliminar</button>
+            </div>`;
+        });
+    }
+
+    function deleteScript(id) { if(confirm("¿Borrar?")) { db.scripts = db.scripts.filter(x => x.id !== id); saveToLocal(); renderScripts(); } }
+
+    function exportDB() {
+        const blob = new Blob([JSON.stringify(db)], {type: "application/json"});
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = "ICEBOUND_BACKUP.json";
+        a.click();
+    }
+
+    function importDB() {
+        const fileInput = document.getElementById('importFile');
+        const file = fileInput.files[0];
+        if (!file) return alert("Selecciona un archivo .json primero");
+
+        const reader = new FileReader();
+        reader.onload = e => {
+            try {
+                const importedData = JSON.parse(e.target.result);
+
+                // FUSIONAR CANALES: Solo agrega si no existe el nombre
+                if (importedData.channels) {
+                    for (let chName in importedData.channels) {
+                        if (!db.channels[chName]) {
+                            db.channels[chName] = importedData.channels[chName];
+                        }
+                    }
+                }
+
+                // FUSIONAR VIDEOS: Evita duplicados comparando IDs de YouTube
+                if (importedData.videos) {
+                    importedData.videos.forEach(newVideo => {
+                        const exists = db.videos.some(v => v.id === newVideo.id);
+                        if (!exists) {
+                            db.videos.push(newVideo);
+                        }
+                    });
+                }
+
+                // FUSIONAR GUIONES: Compara por ID (timestamp)
+                if (importedData.scripts) {
+                    importedData.scripts.forEach(newScript => {
+                        const exists = db.scripts.some(s => s.id === newScript.id);
+                        if (!exists) {
+                            db.scripts.push(newScript);
+                        }
+                    });
+                }
+
+                saveToLocal();
+                alert("¡Fusión completada! Se han añadido los datos nuevos sin borrar los que ya tenías.");
+                location.reload();
+            } catch (err) {
+                alert("Error: El archivo no es un respaldo válido de ICEBOUND.");
+            }
+        };
+        reader.readAsText(file);
+    }
+</script>
+</body>
+</html>
